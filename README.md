@@ -82,7 +82,22 @@ source URLs/snippets. It does not expose a model's private internal reasoning.
 Release signing values are read from Gradle properties or environment
 variables. Do not commit the keystore, passwords, or key material.
 
-For a local PKCS12 or JKS keystore:
+For local signing, use the script below. It reads the ignored
+`.mimi-release/signing.properties` file directly, so passwords and key material
+do not need to be pasted into a terminal or chat:
+
+```bash
+./scripts/build-local-release.sh
+```
+
+The script uses `.mimi-release/mimi-release.p12` when present, or decodes
+`MIMI_RELEASE_STORE_FILE_BASE64` into a temporary directory. JDK 17 and the
+Android SDK/NDK/CMake components must be installed locally. The script then runs
+`./gradlew :app:assembleRelease --no-daemon` and verifies the resulting APK with
+`apksigner` when available. Keep the keystore and its password backed up
+securely: the same key is required for future app updates.
+
+To supply the values manually instead, use a local PKCS12 or JKS keystore:
 
 ```bash
 export MIMI_RELEASE_STORE_FILE=/path/to/mimi-release.p12
