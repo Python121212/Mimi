@@ -105,6 +105,8 @@ fun ModelsScreen(viewModel: ChatViewModel) {
             items(DefaultModels.ALL, key = { it.id }) { spec ->
                 val isInstalled = modelPaths.containsKey(spec.id)
                 val dlState = downloads[spec.id]
+                val isMainChoice = spec.role == ModelRole.MAIN_LLM
+                val isPreferredMain = settings.preferredMainModelId == spec.id
                 val isVisionChoice = spec.role == ModelRole.VISION_LLM
                 val isPreferredVision = settings.preferredVisionModelId == spec.id
 
@@ -112,10 +114,16 @@ fun ModelsScreen(viewModel: ChatViewModel) {
                     spec = spec,
                     isInstalled = isInstalled,
                     downloadState = dlState,
-                    isVisionChoice = isVisionChoice,
-                    isPreferredVision = isPreferredVision,
-                    onSelectVision = {
-                        viewModel.updateSettings { it.copy(preferredVisionModelId = spec.id) }
+                    isSelectable = isMainChoice || isVisionChoice,
+                    isSelected = (isMainChoice && isPreferredMain) || (isVisionChoice && isPreferredVision),
+                    selectedLabel = if (isMainChoice) "メイン会話に使用するモデル（選択中）" else "画像解析に使用するモデル（選択中）",
+                    unselectedLabel = if (isMainChoice) "このモデルをメイン会話に使用" else "この量子化を画像解析に使用",
+                    onSelect = {
+                        if (isMainChoice) {
+                            viewModel.updateSettings { it.copy(preferredMainModelId = spec.id) }
+                        } else if (isVisionChoice) {
+                            viewModel.updateSettings { it.copy(preferredVisionModelId = spec.id) }
+                        }
                     },
                     onDownload = { viewModel.startDownload(spec) },
                     onCancel = { viewModel.cancelDownload(spec) },
@@ -135,9 +143,11 @@ private fun ModelCard(
     spec: ModelSpec,
     isInstalled: Boolean,
     downloadState: DownloadState?,
-    isVisionChoice: Boolean,
-    isPreferredVision: Boolean,
-    onSelectVision: () -> Unit,
+    isSelectable: Boolean,
+    isSelected: Boolean,
+    selectedLabel: String,
+    unselectedLabel: String,
+    onSelect: () -> Unit,
     onDownload: () -> Unit,
     onCancel: () -> Unit,
     onImport: () -> Unit,
@@ -181,14 +191,14 @@ private fun ModelCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            if (isVisionChoice) {
+            if (isSelectable) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(top = 6.dp)
                 ) {
-                    RadioButton(selected = isPreferredVision, onClick = onSelectVision)
+                    RadioButton(selected = isSelected, onClick = onSelect)
                     Text(
-                        text = if (isPreferredVision) "画像解析に使用するモデル（選択中）" else "この量子化を画像解析に使用",
+                        text = if (isSelected) selectedLabel else unselectedLabel,
                         style = MaterialTheme.typography.labelMedium
                     )
                 }
