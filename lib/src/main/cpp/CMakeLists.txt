@@ -40,6 +40,21 @@ if(NOT DEFINED GGML_OPENCL)
     set(GGML_OPENCL OFF CACHE BOOL "" FORCE)
 endif()
 
+# The Android NDK provides the Vulkan C headers and loader, but not the
+# C++ headers used by ggml-vulkan. Fetch the matching Khronos headers while
+# keeping the NDK loader for the Android target.
+if(GGML_VULKAN)
+    FetchContent_Declare(
+        vulkan_headers
+        GIT_REPOSITORY https://github.com/KhronosGroup/Vulkan-Headers.git
+        GIT_TAG 217e93c664ec6704ec2d8c36fa116c1a4a1e2d40
+        GIT_SHALLOW TRUE
+        SOURCE_SUBDIR unused
+    )
+    FetchContent_MakeAvailable(vulkan_headers)
+    set(Vulkan_INCLUDE_DIR "${vulkan_headers_SOURCE_DIR}/include" CACHE PATH "" FORCE)
+endif()
+
 FetchContent_Declare(
     llama_cpp
     GIT_REPOSITORY https://github.com/ggml-org/llama.cpp.git
@@ -49,6 +64,10 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(llama_cpp)
 set(LLAMA_SRC "${llama_cpp_SOURCE_DIR}")
+
+if(GGML_VULKAN AND TARGET ggml-vulkan)
+    target_include_directories(ggml-vulkan PRIVATE "${vulkan_headers_SOURCE_DIR}/include")
+endif()
 
 add_library(ai-chat SHARED
     ai_chat.cpp
