@@ -93,22 +93,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          SOURCE_RUN_ID: ${{ github.event.inputs.publish_source_run }}
         run: |
           set -euo pipefail
           tag="v1.0.0-debug"
-          target_sha="$(gh api "repos/${GH_REPO}/actions/runs/${SOURCE_RUN_ID}" --jq '.head_sha')"
           apk_file="$(find ./apk -maxdepth 1 -type f -name '*.apk' -print -quit)"
           test -n "$apk_file"
           cp "$apk_file" ./mimi-debug.apk
-
-          if ! gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1; then
-            gh release create "$tag" \
-              --repo "$GH_REPO" \
-              --target "$target_sha" \
-              --title "Mimi Debug APK" \
-              --notes "Debug APK from Actions run ${SOURCE_RUN_ID}. For Pixel 9a testing; not release-signed." \
-              --prerelease
-          fi
 
           gh release upload "$tag" ./mimi-debug.apk --repo "$GH_REPO" --clobber
