@@ -86,7 +86,8 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' &&
       github.event.inputs.publish_source_run != '' &&
-      github.event.inputs.publish_source_run != 'export-release'
+      github.event.inputs.publish_source_run != 'export-release' &&
+      github.event.inputs.publish_source_run != 'export-existing'
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -120,6 +121,7 @@ jobs:
     permissions:
       contents: write
       issues: write
+      pull-requests: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -208,4 +210,74 @@ jobs:
           else
             echo 'No export log was produced.' > "$RUNNER_TEMP/export-error.txt"
           fi
-          python3 -c 'import json,sys; print(json.dumps({"body":"Export failed:\\n```\\n" + open(sys.argv[1]).read() + "\\n```"}))' "$RUNNER_TEMP/export-error.txt" | gh api --method POST --input - "repos/$GH_REPO/issues/1/comments"
+          python3 -c 'import json,sys; print(json.dumps({"body":"Export failed:" + chr(10) + "```" + chr(10) + open(sys.argv[1]).read() + chr(10) + "```"}))' "$RUNNER_TEMP/export-error.txt" | gh api --method POST --input - "repos/$GH_REPO/issues/1/comments"
+
+  export-existing:
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.publish_source_run == 'export-existing'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Download release APK from the previous run
+        uses: actions/download-artifact@v4
+        with:
+          name: mimi-release-ci-apk
+          path: ./apk
+          run-id: 51967774571
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+
+      - name: Export existing APK chunks through the GitHub API
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: export-existing-${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          exec > >(tee "$RUNNER_TEMP/export.log") 2>&1
+          apk_file="$(find ./apk -maxdepth 2 -type f -name '*.apk' -print -quit)"
+          test -n "$apk_file"
+          work="$RUNNER_TEMP/apk-export"
+          mkdir -p "$work/chunks"
+          : > "$work/chunk-shas"
+          split -b 16M -d -a 4 "$apk_file" "$work/chunks/part-"
+          write_manifest() {
+            {
+              printf 'MIMI-APK-TRANSFER run=%s\n' "$RUN_ID"
+              printf 'sha256='
+              sha256sum "$apk_file" | awk '{print $1}'
+              printf 'size='
+              stat -c %s "$apk_file"
+              sed 's/^/chunk /' "$work/chunk-shas"
+            } > "$work/manifest.txt"
+          }
+          write_manifest
+          comment_id="$(python3 -c 'import json,sys; print(json.dumps({"body":open(sys.argv[1]).read()}))' "$work/manifest.txt" | gh api --method POST --input - "repos/$GH_REPO/issues/1/comments" --jq '.id')"
+          test -n "$comment_id"
+          for part in "$work"/chunks/part-*; do
+            echo "Exporting chunk: $(basename "$part")"
+            base64 -w 0 "$part" > "$part.b64"
+            blob_sha="$(python3 -c 'import json,sys; print(json.dumps({"content":open(sys.argv[1]).read(),"encoding":"base64"}))' "$part.b64" | gh api --input - "repos/$GH_REPO/git/blobs" --jq '.sha')"
+            test -n "$blob_sha"
+            printf '%s %s\n' "$blob_sha" "$(stat -c %s "$part")" >> "$work/chunk-shas"
+            write_manifest
+            python3 -c 'import json,sys; print(json.dumps({"body":open(sys.argv[1]).read()}))' "$work/manifest.txt" | gh api --method PATCH --input - "repos/$GH_REPO/issues/comments/$comment_id"
+          done
+          echo 'Export complete'
+
+      - name: Report existing export failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [[ -f "$RUNNER_TEMP/export.log" ]]; then
+            tail -100 "$RUNNER_TEMP/export.log" > "$RUNNER_TEMP/export-error.txt"
+          else
+            echo 'No export log was produced.' > "$RUNNER_TEMP/export-error.txt"
+          fi
+          python3 -c 'import json,sys; print(json.dumps({"body":"Export failed:" + chr(10) + "```" + chr(10) + open(sys.argv[1]).read() + chr(10) + "```"}))' "$RUNNER_TEMP/export-error.txt" | gh api --method POST --input - "repos/$GH_REPO/issues/1/comments"
