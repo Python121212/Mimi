@@ -16,25 +16,26 @@ val releaseKeyPassword = providers.gradleProperty("MIMI_RELEASE_KEY_PASSWORD")
     .orElse(providers.environmentVariable("MIMI_RELEASE_KEY_PASSWORD"))
     .orNull
 
-val releaseSigningConfig = if (
+val hasReleaseSigning =
     !releaseStoreFile.isNullOrBlank() &&
-    !releaseStorePassword.isNullOrBlank() &&
-    !releaseKeyAlias.isNullOrBlank() &&
-    !releaseKeyPassword.isNullOrBlank()
-) {
-    signingConfigs.create("release") {
-        storeFile = project.file(releaseStoreFile!!)
-        storePassword = releaseStorePassword!!
-        keyAlias = releaseKeyAlias!!
-        keyPassword = releaseKeyPassword!!
-    }
-} else {
-    null
-}
+        !releaseStorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank()
 
 android {
     namespace = "com.mimi.app"
     compileSdk = 36
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = project.file(requireNotNull(releaseStoreFile))
+                storePassword = requireNotNull(releaseStorePassword)
+                keyAlias = requireNotNull(releaseKeyAlias)
+                keyPassword = requireNotNull(releaseKeyPassword)
+            }
+        }
+    }
 
     defaultConfig {
         applicationId = "com.mimi.app"
@@ -55,7 +56,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            releaseSigningConfig?.let { signingConfig = it }
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
@@ -83,7 +86,7 @@ tasks.register("verifyReleaseSigning") {
     group = "verification"
     description = "Checks that release signing credentials are configured."
     doLast {
-        if (releaseSigningConfig == null) {
+        if (!hasReleaseSigning) {
             throw GradleException(
                 "Release signing is not configured. Set MIMI_RELEASE_STORE_FILE, " +
                     "MIMI_RELEASE_STORE_PASSWORD, MIMI_RELEASE_KEY_ALIAS, and " +
