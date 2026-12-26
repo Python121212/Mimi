@@ -13,7 +13,7 @@ llama.cpp inference engine with web retrieval through the DuckDuckGo API.
 - DuckDuckGo Instant Answer API as the web information source for RAG
 - Optional Thinking panel showing search results and source URLs
 - Release signing configured through environment variables or Gradle properties
-- Self-hosted GitHub Actions runner workflow
+- GitHub Actions with a GitHub-hosted `ubuntu-latest` runner
 
 The model itself is not included in this repository because GGUF files can be
 large and have separate licenses. Select a compatible Qwen3.5-4B `Q4_K_M` GGUF
@@ -120,11 +120,12 @@ A new workflow may need to be merged into the repository's default branch
 before GitHub Actions can dispatch it. Do not push signing material to the
 repository.
 
-## Self-hosted runner
+## GitHub-hosted runner
 
-`.github/workflows/android.yml` uses `runs-on: self-hosted`. The runner needs
-JDK 17, the Android SDK/NDK/CMake components listed above, and a host C/C++
-compiler. The signed release build uses these repository secrets:
+`.github/workflows/android.yml` uses `runs-on: ubuntu-latest`. The workflow
+installs JDK 17 and the Android SDK/NDK/CMake components listed above. A host
+C/C++ compiler is also used by llama.cpp's Vulkan shader generator. The signed
+release build uses these repository secrets:
 
 - `MIMI_RELEASE_STORE_FILE`
 - `MIMI_RELEASE_STORE_PASSWORD`
