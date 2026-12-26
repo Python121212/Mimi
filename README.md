@@ -82,8 +82,10 @@ source URLs/snippets. It does not expose a model's private internal reasoning.
 Release signing values are read from Gradle properties or environment
 variables. Do not commit the keystore, passwords, or key material.
 
+For a local PKCS12 or JKS keystore:
+
 ```bash
-export MIMI_RELEASE_STORE_FILE=/path/to/mimi-release.jks
+export MIMI_RELEASE_STORE_FILE=/path/to/mimi-release.p12
 export MIMI_RELEASE_STORE_PASSWORD='<store-password>'
 export MIMI_RELEASE_KEY_ALIAS='<key-alias>'
 export MIMI_RELEASE_KEY_PASSWORD='<key-password>'
@@ -93,6 +95,21 @@ export MIMI_RELEASE_KEY_PASSWORD='<key-password>'
 The `verifyReleaseSigning` task makes `assembleRelease` fail with a clear error
 when these values are missing. The same values can be supplied as Gradle
 properties instead of environment variables.
+
+GitHub Actions secrets are text values, so the workflow expects the keystore as
+base64 in `MIMI_RELEASE_STORE_FILE_BASE64`. It decodes that value into the
+runner's temporary directory before calling Gradle. Configure these Actions
+secrets instead of `MIMI_RELEASE_STORE_FILE`:
+
+- `MIMI_RELEASE_STORE_FILE_BASE64`
+- `MIMI_RELEASE_STORE_PASSWORD`
+- `MIMI_RELEASE_KEY_ALIAS`
+- `MIMI_RELEASE_KEY_PASSWORD`
+
+For the manually configured workspace key, open `.mimi-release/signing.properties`
+and copy its values into the corresponding GitHub repository Actions secrets.
+That directory is ignored by Git; never commit or paste the key material into
+chat.
 
 ## GitHub CLI / Actions APK build
 
@@ -127,7 +144,7 @@ installs JDK 17 and the Android SDK/NDK/CMake components listed above. A host
 C/C++ compiler is also used by llama.cpp's Vulkan shader generator. The signed
 release build uses these repository secrets:
 
-- `MIMI_RELEASE_STORE_FILE`
+- `MIMI_RELEASE_STORE_FILE_BASE64`
 - `MIMI_RELEASE_STORE_PASSWORD`
 - `MIMI_RELEASE_KEY_ALIAS`
 - `MIMI_RELEASE_KEY_PASSWORD`
