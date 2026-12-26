@@ -18,18 +18,13 @@ on:
         description: "Optional successful Android run ID to publish instead of rebuilding"
         required: false
         type: string
-      export_release:
-        description: "Temporary API export of a release APK"
-        required: false
-        default: false
-        type: boolean
 
 jobs:
   build:
     if: >-
       (github.event_name != 'workflow_dispatch' ||
         github.event.inputs.publish_source_run == '') &&
-      github.event.inputs.export_release != true
+      github.event.inputs.publish_source_run != 'export-release'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -91,7 +86,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' &&
       github.event.inputs.publish_source_run != '' &&
-      github.event.inputs.export_release != true
+      github.event.inputs.publish_source_run != 'export-release'
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -120,7 +115,7 @@ jobs:
           gh release upload "$tag" ./mimi-debug.apk --repo "$GH_REPO" --clobber
 
   export-release:
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.export_release == true
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.publish_source_run == 'export-release'
     runs-on: ubuntu-latest
     permissions:
       contents: write
