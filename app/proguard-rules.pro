@@ -1,0 +1,2 @@
+-keep class com.mimi.localllm.engine.LlamaBridge { *; }
+-keep class com.mimi.localllm.engine.LlamaBridge$* { *; }
