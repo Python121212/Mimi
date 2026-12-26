@@ -52,7 +52,10 @@ jobs:
         run: |
           set -o pipefail
           if ! gradle :app:assembleRelease --no-daemon 2>&1 | tee /tmp/gradle-build.log; then
-            ERR=$(grep -E "e:|FAILURE:|Execution failed|Could not|ERROR:|Exception:" /tmp/gradle-build.log | tail -n 20 | tr '\n' ' ')
+            ERR=$(awk '/FAILURE:/{flag=1} flag{print; n++} n>=12{exit}' /tmp/gradle-build.log | tr '\n' ' ')
+            if [ -z "$ERR" ]; then
+              ERR=$(tail -n 20 /tmp/gradle-build.log | tr '\n' ' ')
+            fi
             echo "::error title=Gradle Build Error::${ERR:0:4000}"
             exit 1
           fi
