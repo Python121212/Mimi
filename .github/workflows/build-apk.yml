@@ -66,3 +66,12 @@ jobs:
           name: mimi-release-apk
           path: app/build/outputs/apk/release/*.apk
           retention-days: 30
+
+      - name: Publish APK to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Mimi APK (latest)
+          body: "Automated signed release APK build from commit ${{ github.sha }}"
+          files: app/build/outputs/apk/release/*.apk
+          make_latest: true
