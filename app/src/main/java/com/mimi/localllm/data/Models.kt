@@ -24,6 +24,26 @@ data class ModelSpec(
 )
 
 object DefaultModels {
+    val MAIN_LIGHT_05B = ModelSpec(
+        id = "qwen25-05b-q4km",
+        name = "Qwen2.5-0.5B-Instruct (超軽量・Q4_K_M)",
+        role = ModelRole.MAIN_LLM,
+        fileName = "Qwen2.5-0.5B-Instruct-Q4_K_M.gguf",
+        downloadUrl = "https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf",
+        approxSizeLabel = "約 0.4 GB",
+        description = "超軽量・高速動作。低メモリ端末やテスト・簡単な会話向け。"
+    )
+
+    val MAIN_LIGHT_15B = ModelSpec(
+        id = "qwen25-15b-q4km",
+        name = "Qwen2.5-1.5B-Instruct (軽量・Q4_K_M)",
+        role = ModelRole.MAIN_LLM,
+        fileName = "Qwen2.5-1.5B-Instruct-Q4_K_M.gguf",
+        downloadUrl = "https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf",
+        approxSizeLabel = "約 1.0 GB",
+        description = "軽量と日本語精度のバランス型。日常使いにおすすめ。"
+    )
+
     val MAIN_4B = ModelSpec(
         id = "qwen35-4b-q4km",
         name = "Qwen3.5-4B (Q4_K_M)",
