@@ -31,12 +31,11 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: |
-            platform-tools
-            platforms;android-36
-            build-tools;36.0.0
-            ndk;29.0.13113456
-            cmake;3.31.6
+          packages: ''
+
+      - name: Install Android build components
+        run: |
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.13113456" "cmake;3.31.6"
 
       - name: Assemble debug APK
         if: github.event_name != 'workflow_dispatch' || github.event.inputs.apk_type == 'debug' || github.event.inputs.apk_type == 'both'
