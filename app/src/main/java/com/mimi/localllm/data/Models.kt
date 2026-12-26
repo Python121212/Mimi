@@ -64,7 +64,7 @@ object DefaultModels {
         description = "画像エンコーダ（Visionモデルと組み合わせて使用）。"
     )
 
-    val ALL = listOf(MAIN_4B, VISION_2B_Q6K, VISION_2B_Q80, MMPROJ_F16)
+    val ALL = listOf(MAIN_LIGHT_05B, MAIN_LIGHT_15B, MAIN_4B, VISION_2B_Q6K, VISION_2B_Q80, MMPROJ_F16)
 }
 
 data class Citation(
@@ -126,5 +126,6 @@ data class AppSettings(
     val ragTopK: Int = 3,
     val reflectionEnabled: Boolean = false,
     val reflectionMaxIterations: Int = 1,
+    val preferredMainModelId: String = DefaultModels.MAIN_4B.id,
     val preferredVisionModelId: String = DefaultModels.VISION_2B_Q6K.id
 )

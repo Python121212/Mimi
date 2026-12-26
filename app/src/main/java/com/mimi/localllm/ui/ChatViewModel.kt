@@ -183,9 +183,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
 
-                // 4) Load main 4B model
+                // 4) Load main model
+                val selectedMainSpec = DefaultModels.ALL.find { it.id == s.preferredMainModelId }
+                    ?: DefaultModels.MAIN_4B
                 updateAssistant(assistantMsg.id) {
-                    it.copy(statusText = "メインモデルで生成中 (Qwen3.5-4B)...")
+                    it.copy(statusText = "メインモデルで生成中 (${selectedMainSpec.name})...")
                 }
                 ensureMainModelLoaded(s)
 
@@ -341,7 +343,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun ensureMainModelLoaded(s: AppSettings) {
-        val mainPath = _modelPaths.value[DefaultModels.MAIN_4B.id] ?: return
+        val mainSpec = DefaultModels.ALL.find { it.id == s.preferredMainModelId }
+            ?: DefaultModels.MAIN_4B
+        val mainPath = _modelPaths.value[mainSpec.id] ?: return
         if (llamaBridge.loadedModelPath == mainPath) return
         llamaBridge.unloadModel()
         val ok = llamaBridge.loadModel(
@@ -350,7 +354,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             nCtx = s.contextLength,
             nThreads = s.threads
         )
-        _activeModelLabel.value = if (ok) DefaultModels.MAIN_4B.name else "読み込み失敗"
+        _activeModelLabel.value = if (ok) mainSpec.name else "読み込み失敗"
     }
 
     private fun buildMainPrompt(s: AppSettings, userQuestion: String, context: String): String = buildString {

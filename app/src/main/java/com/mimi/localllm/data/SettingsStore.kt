@@ -19,6 +19,8 @@ class SettingsStore(context: Context) {
         ragTopK = prefs.getInt("rag_top_k", 3),
         reflectionEnabled = prefs.getBoolean("reflection_enabled", false),
         reflectionMaxIterations = prefs.getInt("reflection_max_iterations", 1),
+        preferredMainModelId = prefs.getString("preferred_main_model_id", DefaultModels.MAIN_4B.id)
+            ?: DefaultModels.MAIN_4B.id,
         preferredVisionModelId = prefs.getString("preferred_vision_model_id", DefaultModels.VISION_2B_Q6K.id)
             ?: DefaultModels.VISION_2B_Q6K.id
     )
@@ -38,6 +40,7 @@ class SettingsStore(context: Context) {
             .putInt("rag_top_k", s.ragTopK)
             .putBoolean("reflection_enabled", s.reflectionEnabled)
             .putInt("reflection_max_iterations", s.reflectionMaxIterations)
+            .putString("preferred_main_model_id", s.preferredMainModelId)
             .putString("preferred_vision_model_id", s.preferredVisionModelId)
             .apply()
     }
