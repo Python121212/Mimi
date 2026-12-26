@@ -50,7 +50,15 @@ jobs:
 
       - name: Build signed release APK
         run: |
-          gradle :app:assembleRelease --no-daemon
+          set -o pipefail
+          if ! gradle :app:assembleRelease --no-daemon 2>&1 | tee /tmp/gradle-build.log; then
+            ERR=$(awk '/FAILURE:/{flag=1} flag{print; n++} n>=12{exit}' /tmp/gradle-build.log | tr '\n' ' ')
+            if [ -z "$ERR" ]; then
+              ERR=$(tail -n 20 /tmp/gradle-build.log | tr '\n' ' ')
+            fi
+            echo "::error title=Gradle Build Error::${ERR:0:4000}"
+            exit 1
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -58,3 +66,12 @@ jobs:
           name: mimi-release-apk
           path: app/build/outputs/apk/release/*.apk
           retention-days: 30
+
+      - name: Publish APK to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Mimi APK (latest)
+          body: "Automated signed release APK build from commit ${{ github.sha }}"
+          files: app/build/outputs/apk/release/*.apk
+          make_latest: true
