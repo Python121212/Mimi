@@ -95,6 +95,18 @@ fun SettingsScreen(viewModel: ChatViewModel) {
                             onCheckedChange = { v -> viewModel.updateSettings { it.copy(reflectionEnabled = v) } }
                         )
                         Text(
+                            text = "批評家プロンプト（エラー・矛盾チェック用）",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        OutlinedTextField(
+                            value = settings.criticPrompt,
+                            onValueChange = { value ->
+                                viewModel.updateSettings { it.copy(criticPrompt = value) }
+                            },
+                            minLines = 2,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
                             text = "最大検証回数: ${settings.reflectionMaxIterations} 回",
                             style = MaterialTheme.typography.bodySmall
                         )

@@ -7,6 +7,7 @@ class SettingsStore(context: Context) {
 
     fun load(): AppSettings = AppSettings(
         systemPrompt = prefs.getString("system_prompt", AppSettings().systemPrompt) ?: AppSettings().systemPrompt,
+        criticPrompt = prefs.getString("critic_prompt", AppSettings().criticPrompt) ?: AppSettings().criticPrompt,
         temperature = prefs.getFloat("temperature", 0.7f),
         contextLength = prefs.getInt("context_length", 4096),
         maxTokens = prefs.getInt("max_tokens", 1024),

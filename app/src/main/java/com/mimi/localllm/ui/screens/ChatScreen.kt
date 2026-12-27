@@ -23,10 +23,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddComment
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Psychology
@@ -34,6 +37,7 @@ import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,12 +49,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,17 +68,21 @@ import com.mimi.localllm.data.ChatMessage
 import com.mimi.localllm.data.Role
 import com.mimi.localllm.ui.ChatViewModel
 import com.mimi.localllm.ui.components.CollapsibleCard
+import com.mimi.localllm.ui.components.MessageContent
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatScreen(viewModel: ChatViewModel) {
     val messages by viewModel.messages.collectAsState()
+    val threads by viewModel.threads.collectAsState()
+    val activeThreadId by viewModel.activeThreadId.collectAsState()
     val settings by viewModel.settings.collectAsState()
     val isGenerating by viewModel.isGenerating.collectAsState()
     val pendingImageUri by viewModel.pendingImageUri.collectAsState()
     val activeModelLabel by viewModel.activeModelLabel.collectAsState()
 
     var input by rememberSaveable { mutableStateOf("") }
+    var showThreadsDialog by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     val imagePicker = rememberLauncherForActivityResult(
@@ -106,6 +116,12 @@ fun ChatScreen(viewModel: ChatViewModel) {
                 }
             },
             actions = {
+                IconButton(onClick = { showThreadsDialog = true }) {
+                    Icon(Icons.Rounded.Forum, contentDescription = "チャット一覧")
+                }
+                IconButton(onClick = { viewModel.createNewChat() }) {
+                    Icon(Icons.Rounded.AddComment, contentDescription = "新しいチャット")
+                }
                 if (messages.isNotEmpty()) {
                     IconButton(onClick = { viewModel.clearChat() }) {
                         Icon(Icons.Rounded.DeleteSweep, contentDescription = "履歴をクリア")
@@ -281,6 +297,70 @@ fun ChatScreen(viewModel: ChatViewModel) {
             }
         }
     }
+
+    if (showThreadsDialog) {
+        AlertDialog(
+            onDismissRequest = { showThreadsDialog = false },
+            title = { Text("チャット一覧") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    threads.forEach { thread ->
+                        val isActive = thread.id == activeThreadId
+                        Surface(
+                            color = if (isActive) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(10.dp),
+                            onClick = {
+                                viewModel.selectThread(thread.id)
+                                showThreadsDialog = false
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = thread.title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = { viewModel.deleteThread(thread.id) },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Delete,
+                                        contentDescription = "チャットを削除",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.createNewChat()
+                    showThreadsDialog = false
+                }) {
+                    Text("新規チャット")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showThreadsDialog = false }) {
+                    Text("閉じる")
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -435,9 +515,8 @@ private fun ChatBubble(
                         tonalElevation = 1.dp,
                         shape = RoundedCornerShape(4.dp, 18.dp, 18.dp, 18.dp)
                     ) {
-                        Text(
+                        MessageContent(
                             text = message.content,
-                            style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                         )
                     }
