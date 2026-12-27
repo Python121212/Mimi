@@ -428,7 +428,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         appendLine("<|im_end|>")
         appendLine("<|im_start|>user")
         if (context.isNotBlank()) {
-            appendLine("以下の参照情報に書かれている事実のみを使って、正確に回答してください。参照情報にないことは推測せず「分かりません」と答えてください。")
+            appendLine("以下の参照情報をもとに、質問に対して日本語で分かりやすく要約して回答してください。参照情報の事実を優先し、存在しない詳細を勝手に作らないでください。")
             appendLine()
             appendLine(context)
             appendLine()
