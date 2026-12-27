@@ -262,7 +262,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     temperature = s.temperature
                 ) { token ->
                     rawDraft.append(token)
-                    val parsed = ThinkingParser.parse(rawDraft.toString())
+                    val rawStr = rawDraft.toString()
+                    if (hasRepetitionLoop(rawStr)) {
+                        llamaBridge.requestStop()
+                    }
+                    val parsed = ThinkingParser.parse(rawStr)
                     updateAssistant(assistantMsg.id) {
                         it.copy(
                             thinking = if (s.thinkingEnabled) parsed.thinking else "",
@@ -273,12 +277,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 val parsedDraft = ThinkingParser.parse(rawDraft.toString())
-                var currentAnswer = parsedDraft.answer.ifBlank { rawDraft.toString().trim() }
+                var currentAnswer = trimTrailingRepetition(
+                    parsedDraft.answer.ifBlank { rawDraft.toString().trim() }
+                )
                 var combinedThinking = if (s.thinkingEnabled) parsedDraft.thinking else ""
                 val verificationSteps = mutableListOf<VerificationStep>()
 
-                // 5) Optional Self-Reflection / Verification Loop
-                if (s.reflectionEnabled && s.reflectionMaxIterations > 0) {
+                // 5) Optional Self-Reflection / Verification Loop (skip for simple greetings)
+                if (s.reflectionEnabled && s.reflectionMaxIterations > 0 && !isGreeting) {
                     for (iter in 1..s.reflectionMaxIterations) {
                         updateAssistant(assistantMsg.id) {
                             it.copy(statusText = "自己検証中 (#$iter/${s.reflectionMaxIterations})...")
@@ -436,6 +442,49 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         appendLine(userQuestion)
         appendLine("<|im_end|>")
         appendLine("<|im_start|>assistant")
+    }
+
+    private fun isSimpleGreeting(text: String): Boolean {
+        val norm = text.trim().lowercase().trimEnd('!', '！', '。', '?', '？', ' ')
+        if (norm.length > 12) return false
+        val greetings = setOf(
+            "こんにちは", "おはよう", "おはようございます", "こんばんは",
+            "ありがとう", "ありがとうございます", "やあ", "はじめまして",
+            "hello", "hi", "hey", "thanks", "thank you"
+        )
+        return norm in greetings
+    }
+
+    private fun hasRepetitionLoop(text: String): Boolean {
+        val n = text.length
+        if (n < 24) return false
+        for (len in 4..40) {
+            if (n < len * 4) break
+            val tail = text.substring(n - len, n)
+            if (text.substring(n - len * 2, n - len) == tail &&
+                text.substring(n - len * 3, n - len * 2) == tail &&
+                text.substring(n - len * 4, n - len * 3) == tail
+            ) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun trimTrailingRepetition(text: String): String {
+        var result = text
+        for (len in 4..40) {
+            while (result.length >= len * 2) {
+                val n = result.length
+                val tail = result.substring(n - len, n)
+                if (result.substring(n - len * 2, n - len) == tail) {
+                    result = result.substring(0, n - len)
+                } else {
+                    break
+                }
+            }
+        }
+        return result.trim()
     }
 
     private fun updateAssistant(id: String, transform: (ChatMessage) -> ChatMessage) {
