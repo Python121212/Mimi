@@ -10,12 +10,10 @@ data class ReflectionOutcome(
 object ReflectionEngine {
 
     fun buildVerifyPrompt(question: String, context: String, draft: String): String = buildString {
-        appendLine("あなたは厳格なファクトチェッカー兼レビュアーです。")
-        appendLine("以下の回答ドラフトを、質問と参照情報に照らして検証してください。")
-        appendLine("必ず最後に次の形式で判定を1行だけ出力してください:")
-        appendLine("VERDICT: PASS  （問題がない場合）")
-        appendLine("VERDICT: REVISE（誤り・不足・論理の飛躍がある場合）")
-        appendLine()
+        appendLine("<|im_start|>system")
+        appendLine("あなたは回答の品質を確認する簡潔なレビュアーです。問題点があれば1〜2文で指摘し、最後に必ず「VERDICT: PASS」または「VERDICT: REVISE」のどちらか1行だけを出力してください。")
+        appendLine("<|im_end|>")
+        appendLine("<|im_start|>user")
         appendLine("【質問】")
         appendLine(question)
         if (context.isNotBlank()) {
@@ -26,12 +24,15 @@ object ReflectionEngine {
         appendLine()
         appendLine("【回答ドラフト】")
         appendLine(draft)
+        appendLine("<|im_end|>")
+        appendLine("<|im_start|>assistant")
     }
 
     fun buildRevisePrompt(question: String, context: String, draft: String, critique: String): String = buildString {
-        appendLine("あなたは優秀な日本語アシスタントです。")
-        appendLine("検証での指摘を踏まえ、回答をより正確・明確・簡潔に書き直してください。")
-        appendLine()
+        appendLine("<|im_start|>system")
+        appendLine("あなたは親切な日本語アシスタントです。指摘を踏まえて、改善後の最終回答のみを簡潔に出力してください。見出しやラベルは付けないでください。")
+        appendLine("<|im_end|>")
+        appendLine("<|im_start|>user")
         appendLine("【質問】")
         appendLine(question)
         if (context.isNotBlank()) {
@@ -43,20 +44,21 @@ object ReflectionEngine {
         appendLine("【初回回答】")
         appendLine(draft)
         appendLine()
-        appendLine("【検証からの指摘】")
+        appendLine("【指摘】")
         appendLine(critique)
-        appendLine()
-        appendLine("改善後の最終回答のみを出力してください。")
+        appendLine("<|im_end|>")
+        appendLine("<|im_start|>assistant")
     }
 
     fun parseVerdict(rawCritique: String): String {
         val clean = ThinkingParser.stripThinking(rawCritique)
-        return if (clean.contains("VERDICT: REVISE", ignoreCase = true) ||
-            clean.contains("VERDICT:REVISE", ignoreCase = true)
-        ) {
-            "REVISE"
-        } else {
-            "PASS"
+        val lines = clean.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val lastVerdictLine = lines.lastOrNull { it.contains("VERDICT", ignoreCase = true) }
+            ?: return "PASS"
+        return when {
+            lastVerdictLine.contains("PASS", ignoreCase = true) -> "PASS"
+            lastVerdictLine.contains("REVISE", ignoreCase = true) -> "REVISE"
+            else -> "PASS"
         }
     }
 }
