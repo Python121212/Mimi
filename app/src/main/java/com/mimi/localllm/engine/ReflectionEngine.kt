@@ -9,9 +9,15 @@ data class ReflectionOutcome(
 
 object ReflectionEngine {
 
-    fun buildVerifyPrompt(question: String, context: String, draft: String): String = buildString {
+    fun buildVerifyPrompt(
+        question: String,
+        context: String,
+        draft: String,
+        criticSystemPrompt: String = "あなたは厳格な批評家・レビュアーです。回答ドラフトに含まれるエラー、事実誤認、論理的な矛盾、コードのバグ、質問への回答漏れを具体的に指摘してください。"
+    ): String = buildString {
         appendLine("<|im_start|>system")
-        appendLine("あなたは回答の品質を確認する簡潔なレビュアーです。問題点があれば1〜2文で指摘し、最後に必ず「VERDICT: PASS」または「VERDICT: REVISE」のどちらか1行だけを出力してください。")
+        appendLine(criticSystemPrompt)
+        appendLine("最後に必ず「VERDICT: PASS」または「VERDICT: REVISE」のどちらか1行だけを出力してください。")
         appendLine("<|im_end|>")
         appendLine("<|im_start|>user")
         appendLine("【質問】")

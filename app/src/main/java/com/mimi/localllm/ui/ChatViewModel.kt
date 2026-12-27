@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mimi.localllm.data.AppSettings
 import com.mimi.localllm.data.ChatMessage
+import com.mimi.localllm.data.ChatThread
 import com.mimi.localllm.data.Citation
 import com.mimi.localllm.data.DefaultModels
 import com.mimi.localllm.data.ModelDownloader
@@ -46,6 +47,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _settings = MutableStateFlow(settingsStore.load())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
+
+    private val initialThread = ChatThread(title = "新しいチャット")
+    private val _threads = MutableStateFlow(listOf(initialThread))
+    val threads: StateFlow<List<ChatThread>> = _threads.asStateFlow()
+
+    private val _activeThreadId = MutableStateFlow(initialThread.id)
+    val activeThreadId: StateFlow<String> = _activeThreadId.asStateFlow()
 
     private val _messages = MutableStateFlow<List<ChatMessage>>(emptyList())
     val messages: StateFlow<List<ChatMessage>> = _messages.asStateFlow()
@@ -95,9 +103,62 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _pendingImageUri.value = uri
     }
 
+    fun createNewChat() {
+        syncActiveThread()
+        stopGeneration()
+        val newThread = ChatThread(title = "新しいチャット")
+        _threads.update { listOf(newThread) + it }
+        _activeThreadId.value = newThread.id
+        _messages.value = emptyList()
+    }
+
+    fun selectThread(threadId: String) {
+        if (threadId == _activeThreadId.value) return
+        syncActiveThread()
+        stopGeneration()
+        val target = _threads.value.find { it.id == threadId } ?: return
+        _activeThreadId.value = target.id
+        _messages.value = target.messages
+    }
+
+    fun deleteThread(threadId: String) {
+        val remaining = _threads.value.filterNot { it.id == threadId }
+        if (remaining.isEmpty()) {
+            val fresh = ChatThread(title = "新しいチャット")
+            _threads.value = listOf(fresh)
+            _activeThreadId.value = fresh.id
+            _messages.value = emptyList()
+        } else {
+            _threads.value = remaining
+            if (_activeThreadId.value == threadId) {
+                val next = remaining.first()
+                _activeThreadId.value = next.id
+                _messages.value = next.messages
+            }
+        }
+    }
+
+    private fun syncActiveThread() {
+        val id = _activeThreadId.value
+        val msgs = _messages.value
+        val firstUser = msgs.firstOrNull { it.role == Role.USER }?.content?.take(20)
+        _threads.update { list ->
+            list.map { t ->
+                if (t.id == id) {
+                    t.copy(
+                        title = firstUser ?: t.title,
+                        messages = msgs,
+                        updatedAt = System.currentTimeMillis()
+                    )
+                } else t
+            }
+        }
+    }
+
     fun clearChat() {
         stopGeneration()
         _messages.value = emptyList()
+        syncActiveThread()
     }
 
     fun stopGeneration() {
@@ -225,7 +286,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         val verifyPrompt = ReflectionEngine.buildVerifyPrompt(
                             question = promptText,
                             context = fullContext,
-                            draft = currentAnswer
+                            draft = currentAnswer,
+                            criticSystemPrompt = s.criticPrompt
                         )
                         val critiqueBuf = StringBuilder()
                         llamaBridge.generate(

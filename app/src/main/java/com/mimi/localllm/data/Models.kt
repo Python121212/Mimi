@@ -132,8 +132,16 @@ data class RagChunk(
     val score: Double = 0.0
 )
 
+data class ChatThread(
+    val id: String = UUID.randomUUID().toString(),
+    val title: String = "新しいチャット",
+    val messages: List<ChatMessage> = emptyList(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
 data class AppSettings(
     val systemPrompt: String = "あなたは優秀で親切な日本語アシスタント「Mimi」です。正確で分かりやすく回答してください。",
+    val criticPrompt: String = "あなたは厳格な批評家・レビュアーです。回答ドラフトに含まれるエラー、事実誤認、論理的な矛盾、コードのバグ、質問への回答漏れを具体的に指摘してください。",
     val temperature: Float = 0.7f,
     val contextLength: Int = 4096,
     val maxTokens: Int = 1024,
