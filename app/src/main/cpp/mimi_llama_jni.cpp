@@ -151,10 +151,28 @@ Java_com_mimi_localllm_engine_LlamaBridge_nativeGenerate(
     tokens.resize(static_cast<size_t>(std::max(0, nTokens)));
 
     llama_memory_clear(llama_get_memory(g_ctx), true);
-    llama_batch batch = llama_batch_get_one(tokens.data(), static_cast<int32_t>(tokens.size()));
-    if (llama_decode(g_ctx, batch) != 0) {
-        emit("[エラー] プロンプトの評価に失敗しました。");
+
+    if (tokens.empty()) {
+        emit("[エラー] プロンプトが空です。");
         return;
+    }
+
+    const int32_t nCtx = static_cast<int32_t>(llama_n_ctx(g_ctx));
+    const int32_t maxPromptTokens = std::max(64, nCtx - 64);
+    if (static_cast<int32_t>(tokens.size()) > maxPromptTokens) {
+        // Keep the most recent tail of the prompt if it exceeds context size
+        const size_t drop = tokens.size() - static_cast<size_t>(maxPromptTokens);
+        tokens.erase(tokens.begin(), tokens.begin() + static_cast<std::ptrdiff_t>(drop));
+    }
+
+    const int32_t nBatch = std::max<int32_t>(1, std::min<int32_t>(256, static_cast<int32_t>(llama_n_batch(g_ctx))));
+    for (size_t offset = 0; offset < tokens.size(); offset += static_cast<size_t>(nBatch)) {
+        const int32_t chunkSize = static_cast<int32_t>(std::min<size_t>(static_cast<size_t>(nBatch), tokens.size() - offset));
+        llama_batch batch = llama_batch_get_one(tokens.data() + offset, chunkSize);
+        if (llama_decode(g_ctx, batch) != 0) {
+            emit("[エラー] プロンプトの評価に失敗しました。");
+            return;
+        }
     }
 
     auto sparams = llama_sampler_chain_default_params();
