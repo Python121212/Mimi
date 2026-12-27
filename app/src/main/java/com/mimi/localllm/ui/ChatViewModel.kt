@@ -407,6 +407,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             result.onSuccess {
                 _downloads.update { map -> map - spec.id }
                 refreshModelPaths()
+                when (spec.role) {
+                    com.mimi.localllm.data.ModelRole.MAIN_LLM ->
+                        updateSettings { s -> s.copy(preferredMainModelId = spec.id) }
+                    com.mimi.localllm.data.ModelRole.VISION_LLM ->
+                        updateSettings { s -> s.copy(preferredVisionModelId = spec.id) }
+                    else -> {}
+                }
             }.onFailure { err ->
                 _downloads.update {
                     it + (spec.id to DownloadState(isDownloading = false, error = err.message))

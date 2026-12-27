@@ -38,10 +38,11 @@ jobs:
         with:
           packages: "platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018 cmake;3.22.1"
 
-      - name: Optional - Fetch llama.cpp
-        if: ${{ inputs.include_llama_cpp == 'true' }}
+      - name: Fetch llama.cpp
         run: |
-          git clone --depth 1 https://github.com/ggml-org/llama.cpp.git app/src/main/cpp/llama.cpp
+          if [ ! -d app/src/main/cpp/llama.cpp ]; then
+            git clone --depth 1 https://github.com/ggml-org/llama.cpp.git app/src/main/cpp/llama.cpp
+          fi
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
