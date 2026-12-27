@@ -212,8 +212,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
 
-                // 2) Web Search
-                if (s.webSearchEnabled) {
+                val isGreeting = isSimpleGreeting(promptText)
+
+                // 2) Web Search (skip for simple greetings)
+                if (s.webSearchEnabled && !isGreeting) {
                     updateAssistant(assistantMsg.id) { it.copy(statusText = "Web検索中...") }
                     val webResults = webSearchService.search(promptText, s.webSearchMaxResults)
                     if (webResults.isNotEmpty()) {
