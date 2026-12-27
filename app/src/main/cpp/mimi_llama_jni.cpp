@@ -164,6 +164,24 @@ Java_com_mimi_localllm_engine_LlamaBridge_nativeGenerate(
     llama_sampler_chain_add(smpl, llama_sampler_init_temp(temperature));
     llama_sampler_chain_add(smpl, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
 
+    auto validUtf8PrefixLen = [](const std::string& s) -> size_t {
+        size_t i = 0;
+        const size_t n = s.size();
+        while (i < n) {
+            unsigned char c = static_cast<unsigned char>(s[i]);
+            size_t len = 1;
+            if ((c & 0x80) == 0x00) len = 1;
+            else if ((c & 0xE0) == 0xC0) len = 2;
+            else if ((c & 0xF0) == 0xE0) len = 3;
+            else if ((c & 0xF8) == 0xF0) len = 4;
+            else { i++; continue; }
+            if (i + len > n) break; // Incomplete multibyte char at end
+            i += len;
+        }
+        return i;
+    };
+
+    std::string utf8Buf;
     for (int i = 0; i < maxTokens && !g_stop_requested.load(); ++i) {
         llama_token newTok = llama_sampler_sample(smpl, g_ctx, -1);
         if (llama_vocab_is_eog(vocab, newTok)) break;
@@ -171,11 +189,19 @@ Java_com_mimi_localllm_engine_LlamaBridge_nativeGenerate(
         char buf[256];
         int n = llama_token_to_piece(vocab, newTok, buf, sizeof(buf), 0, true);
         if (n > 0) {
-            emit(std::string(buf, static_cast<size_t>(n)));
+            utf8Buf.append(buf, static_cast<size_t>(n));
+            size_t ready = validUtf8PrefixLen(utf8Buf);
+            if (ready > 0) {
+                emit(utf8Buf.substr(0, ready));
+                utf8Buf.erase(0, ready);
+            }
         }
 
         llama_batch nextBatch = llama_batch_get_one(&newTok, 1);
         if (llama_decode(g_ctx, nextBatch) != 0) break;
+    }
+    if (!utf8Buf.empty()) {
+        emit(utf8Buf);
     }
     llama_sampler_free(smpl);
 #else
