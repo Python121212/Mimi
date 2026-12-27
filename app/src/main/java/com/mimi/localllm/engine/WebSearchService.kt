@@ -57,10 +57,11 @@ class WebSearchService {
                     if (results.size >= maxResults) break
                     val a = el.selectFirst("a.result__a") ?: continue
                     val title = a.text().trim()
-                    val href = a.attr("href").trim()
-                    val snippet = el.selectFirst("a.result__snippet")?.text()?.trim().orEmpty()
+                    val rawHref = a.attr("href").trim()
+                    val href = resolveDuckDuckGoUrl(rawHref)
+                    val snippet = el.selectFirst("a.result__snippet")?.text()?.trim()
+                        ?: el.selectFirst(".result__snippet")?.text()?.trim().orEmpty()
                     if (title.isBlank() || href.isBlank()) continue
-                    if (!href.startsWith("http")) continue
 
                     val excerpt = fetchPageExcerpt(href)
                     results.add(
@@ -77,6 +78,25 @@ class WebSearchService {
                 emptyList()
             }
         }
+
+    private fun resolveDuckDuckGoUrl(raw: String): String {
+        val normalized = when {
+            raw.startsWith("//") -> "https:$raw"
+            raw.startsWith("/") -> "https://duckduckgo.com$raw"
+            else -> raw
+        }
+        val uddgIndex = normalized.indexOf("uddg=")
+        if (uddgIndex >= 0) {
+            val encoded = normalized.substring(uddgIndex + 5).substringBefore("&")
+            return try {
+                val decoded = URLDecoder.decode(encoded, "UTF-8")
+                if (decoded.startsWith("http")) decoded else ""
+            } catch (_: Exception) {
+                ""
+            }
+        }
+        return if (normalized.startsWith("http")) normalized else ""
+    }
 
     private fun fetchPageExcerpt(url: String, maxChars: Int = 900): String {
         return try {
